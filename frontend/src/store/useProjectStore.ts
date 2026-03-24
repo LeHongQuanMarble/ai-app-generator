@@ -6,9 +6,10 @@ import {
   PipelineNodeStatus,
   ProductBacklog,
   Sprint,
+  WSMessage,
 } from "../types";
 
-import { API_BASE } from "../config";
+import { API_BASE, WS_URL } from "../config";
 
 // ---- Team-based pipeline definition ----
 
@@ -117,21 +118,34 @@ const TEAM_DEFINITION: Omit<TeamAgent, "status" | "currentAction" | "elapsedSeco
 
 // Map trace agent names → substep IDs
 const AGENT_TO_SUBSTEP: Record<string, string> = {
+  // Architect
   "Architect": "architect",
   "Sprint Planner": "sprint_planner",
+  // Project Setup
   "Initial Setup": "initial_setup",
-  "Pipeline": "setup_sprint_files",
-  "Backend Developer": "backend_dev",
+  "Setup": "setup_sprint_files",
+  "Sprint": "setup_sprint_files",
+  // Backend Dev
+  "Backend Dev": "backend_dev",
   "API Contract": "build_api_contract",
-  "Frontend Developer": "frontend_dev",
+  // Frontend Dev
+  "Frontend Dev": "frontend_dev",
   "Frontend Safeguard": "frontend_safeguard",
   "Import Resolver": "resolve_imports",
-  "API Coherence": "api_coherence",
+  "Import Fixer": "resolve_imports",
+  // QA Engineer
+  "API Checker": "api_coherence",
   "Consistency Checker": "consistency_checker",
   "Reviewer": "reviewer",
-  "Fix": "fix_code",
+  "QA Fix": "fix_code",
+  // Test Engineer
   "Test Agent": "test_agent",
-  "DevOps": "devops_init",
+  "Test Fix": "fix_code",
+  // DevOps (3 distinct phases)
+  "DevOps Init": "devops_init",
+  "DevOps Commit": "devops_commit",
+  "DevOps Finalize": "devops_finalize",
+  // Doc Writer
   "Finalize": "finalize",
   "Doc Agent": "doc_agent",
 };
@@ -161,9 +175,12 @@ function freshTeam(): TeamAgent[] {
 // ---- Store ----
 
 interface ProjectStore {
-  // Connection
+  // Connection (singleton WebSocket)
   connected: boolean;
   setConnected: (v: boolean) => void;
+  wsConnect: () => void;
+  wsDisconnect: () => void;
+  wsSend: (content: string) => void;
 
   // Session
   sessionId: string | null;
@@ -204,10 +221,98 @@ interface ProjectStore {
 
 let messageCounter = 0;
 
+// ---- Singleton WebSocket (outside React) ----
+let _ws: WebSocket | null = null;
+let _wsConnecting = false;
+
+function _handleWsMessage(data: WSMessage, get: () => ProjectStore, set: (partial: Partial<ProjectStore>) => void) {
+  const store = get();
+  switch (data.type) {
+    case "chat_message":
+      store.addMessage(createMessage(data.role as "assistant", data.content));
+      break;
+    case "agent_event":
+      store.addAgentEvent(data as AgentEvent);
+      break;
+    case "state_update": {
+      // Real-time structured data from pipeline (architecture, sprints, etc.)
+      const { data_type, payload } = data as { type: string; data_type: string; payload: unknown };
+      switch (data_type) {
+        case "architecture":
+          set({ architecture: payload as Architecture });
+          break;
+        case "product_backlog":
+          set({ productBacklog: payload as ProductBacklog });
+          break;
+        case "sprints":
+          set({ sprints: payload as Sprint[] });
+          break;
+        case "current_sprint_index":
+          set({ currentSprintIndex: payload as number });
+          break;
+      }
+      break;
+    }
+    case "generation_complete":
+      store.setIsGenerating(false);
+      store.setSessionId(data.session_id);
+      store.fetchSessionState(data.session_id);
+      break;
+    case "error":
+      store.setIsGenerating(false);
+      store.addMessage(createMessage("assistant", `Error: ${data.message}`));
+      break;
+  }
+}
+
 export const useProjectStore = create<ProjectStore>((set, get) => ({
-  // Connection
+  // Connection (singleton WebSocket)
   connected: false,
   setConnected: (v) => set({ connected: v }),
+
+  wsConnect: () => {
+    // Singleton guard — only one WebSocket ever
+    if (_ws || _wsConnecting) return;
+    _wsConnecting = true;
+
+    const ws = new WebSocket(WS_URL);
+    ws.onopen = () => {
+      _ws = ws;
+      _wsConnecting = false;
+      set({ connected: true });
+    };
+    ws.onclose = () => {
+      _ws = null;
+      _wsConnecting = false;
+      set({ connected: false });
+    };
+    ws.onerror = () => {
+      _wsConnecting = false;
+    };
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data) as WSMessage;
+        _handleWsMessage(data, get, set);
+      } catch {
+        // ignore non-JSON
+      }
+    };
+  },
+
+  wsDisconnect: () => {
+    if (_ws) {
+      _ws.close();
+      _ws = null;
+    }
+    _wsConnecting = false;
+    set({ connected: false });
+  },
+
+  wsSend: (content: string) => {
+    if (_ws?.readyState === WebSocket.OPEN) {
+      _ws.send(JSON.stringify({ type: "user_message", content }));
+    }
+  },
 
   // Session
   sessionId: null,

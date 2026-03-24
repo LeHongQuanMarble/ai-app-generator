@@ -1,18 +1,11 @@
 import { Outlet } from "react-router-dom";
-import { useChat } from "../../hooks/useChat";
-import { useProjectStore } from "../../store/useProjectStore";
+import { useWebSocket } from "../../hooks/useWebSocket";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
-import { useEffect } from "react";
 
 export function DashboardLayout() {
-  // Keep WebSocket alive across all routes
-  const { connected } = useChat();
-  const setConnected = useProjectStore((s) => s.setConnected);
-
-  useEffect(() => {
-    setConnected(connected);
-  }, [connected, setConnected]);
+  // Connect the singleton WebSocket (one connection for the entire app)
+  useWebSocket();
 
   return (
     <div className="h-screen flex bg-gray-50">

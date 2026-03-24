@@ -28,14 +28,14 @@ def devops_init(state: ProjectState) -> ProjectState:
     app_name = architecture.get("app_name", "web-app")
 
     if not repo_path:
-        trace_logger.reason("DevOps", "No repo_path — skipping git init")
+        trace_logger.reason("DevOps Init", "No repo_path — skipping git init")
         return state
 
-    trace_logger.plan("DevOps", f"Initializing git repository for '{app_name}'")
+    trace_logger.plan("DevOps Init", f"Initializing git repository for '{app_name}'")
 
     # git init
     _run_git(repo_path, ["init"])
-    trace_logger.act("DevOps", "git init done")
+    trace_logger.act("DevOps Init", "git init done")
 
     # Create .gitignore
     gitignore_content = _generate_gitignore()
@@ -46,19 +46,19 @@ def devops_init(state: ProjectState) -> ProjectState:
     # Initial commit (empty scaffold)
     _run_git(repo_path, ["add", ".gitignore"])
     _run_git(repo_path, ["commit", "-m", "chore: initial project setup"])
-    trace_logger.act("DevOps", "Initial commit created")
+    trace_logger.act("DevOps Init", "Initial commit created")
 
     # Create GitHub repo
     github_url = _create_github_repo(repo_path, app_name, architecture)
 
     if github_url:
-        trace_logger.act("DevOps", f"GitHub repo created: {github_url}")
+        trace_logger.act("DevOps Init", f"GitHub repo created: {github_url}")
     else:
-        trace_logger.reason("DevOps", "GitHub repo creation skipped (gh CLI not available or not authenticated)")
+        trace_logger.reason("DevOps Init", "GitHub repo creation skipped (gh CLI not available or not authenticated)")
 
     # Create develop branch
     _run_git(repo_path, ["checkout", "-b", "develop"])
-    trace_logger.act("DevOps", "Created and switched to 'develop' branch")
+    trace_logger.act("DevOps Init", "Created and switched to 'develop' branch")
 
     return {**state, "github_url": github_url or ""}
 
@@ -97,11 +97,11 @@ def devops_commit(state: ProjectState) -> ProjectState:
     # Check if there are actually changes to commit
     status = _run_git(repo_path, ["status", "--porcelain"])
     if not status.strip():
-        trace_logger.reason("DevOps", f"No changes to commit for sprint {sprint_idx + 1}")
+        trace_logger.reason("DevOps Commit", f"No changes to commit for sprint {sprint_idx + 1}")
         return state
 
     _run_git(repo_path, ["commit", "-m", commit_msg])
-    trace_logger.act("DevOps", f"Committed sprint {sprint_idx + 1}: '{sprint_name}'")
+    trace_logger.act("DevOps Commit", f"Committed sprint {sprint_idx + 1}: '{sprint_name}'")
 
     return state
 
@@ -118,10 +118,10 @@ def devops_finalize(state: ProjectState) -> ProjectState:
     app_name = architecture.get("app_name", "web-app")
 
     if not repo_path or not os.path.isdir(os.path.join(repo_path, ".git")):
-        trace_logger.reason("DevOps", "No git repo found — skipping finalization")
+        trace_logger.reason("DevOps Finalize", "No git repo found — skipping finalization")
         return state
 
-    trace_logger.plan("DevOps", "Generating CI/CD and Docker configuration")
+    trace_logger.plan("DevOps Finalize", "Generating CI/CD and Docker configuration")
 
     has_frontend = any(f.startswith("frontend/") for f in generated_code)
     has_backend = any(f.startswith("backend/") for f in generated_code)
@@ -134,7 +134,7 @@ def devops_finalize(state: ProjectState) -> ProjectState:
         with open(ci_path, "w") as f:
             f.write(ci_content)
         generated_code[".github/workflows/ci.yml"] = ci_content
-        trace_logger.act("DevOps", "Generated .github/workflows/ci.yml")
+        trace_logger.act("DevOps Finalize", "Generated .github/workflows/ci.yml")
 
     # Generate Docker files
     if has_backend:
@@ -143,7 +143,7 @@ def devops_finalize(state: ProjectState) -> ProjectState:
         with open(path, "w") as f:
             f.write(dockerfile_backend)
         generated_code["backend/Dockerfile"] = dockerfile_backend
-        trace_logger.act("DevOps", "Generated backend/Dockerfile")
+        trace_logger.act("DevOps Finalize", "Generated backend/Dockerfile")
 
     if has_frontend:
         dockerfile_frontend = _generate_dockerfile_frontend()
@@ -151,7 +151,7 @@ def devops_finalize(state: ProjectState) -> ProjectState:
         with open(path, "w") as f:
             f.write(dockerfile_frontend)
         generated_code["frontend/Dockerfile"] = dockerfile_frontend
-        trace_logger.act("DevOps", "Generated frontend/Dockerfile")
+        trace_logger.act("DevOps Finalize", "Generated frontend/Dockerfile")
 
     if has_backend and has_frontend:
         compose = _generate_docker_compose(app_name)
@@ -159,25 +159,24 @@ def devops_finalize(state: ProjectState) -> ProjectState:
         with open(path, "w") as f:
             f.write(compose)
         generated_code["docker-compose.yml"] = compose
-        trace_logger.act("DevOps", "Generated docker-compose.yml")
+        trace_logger.act("DevOps Finalize", "Generated docker-compose.yml")
 
     # Commit CI/CD + Docker
     _run_git(repo_path, ["add", "-A"])
     status = _run_git(repo_path, ["status", "--porcelain"])
     if status.strip():
         _run_git(repo_path, ["commit", "-m", "ci: add GitHub Actions CI/CD and Docker configuration"])
-        trace_logger.act("DevOps", "Committed CI/CD + Docker config")
+        trace_logger.act("DevOps Finalize", "Committed CI/CD + Docker config")
 
     # Merge develop → main
     _run_git(repo_path, ["checkout", "main"])
     merge_result = _run_git(repo_path, ["merge", "develop", "--no-ff", "-m", f"release: {app_name} v1.0.0"])
     if "CONFLICT" not in merge_result:
-        trace_logger.act("DevOps", "Merged develop → main")
+        trace_logger.act("DevOps Finalize", "Merged develop → main")
     else:
-        # If conflict (unlikely since we're the only committers), stay on develop
         _run_git(repo_path, ["merge", "--abort"])
         _run_git(repo_path, ["checkout", "develop"])
-        trace_logger.reason("DevOps", "Merge conflict detected — staying on develop")
+        trace_logger.reason("DevOps Finalize", "Merge conflict detected — staying on develop")
 
     # Push to GitHub (both branches)
     has_remote = bool(_run_git(repo_path, ["remote"]).strip())
@@ -185,11 +184,11 @@ def devops_finalize(state: ProjectState) -> ProjectState:
         push_main = _run_git(repo_path, ["push", "-u", "origin", "main"])
         _run_git(repo_path, ["push", "-u", "origin", "develop"])
         if "error" not in push_main.lower() and "fatal" not in push_main.lower():
-            trace_logger.act("DevOps", "Pushed main and develop to GitHub")
+            trace_logger.act("DevOps Finalize", "Pushed main and develop to GitHub")
         else:
-            trace_logger.reason("DevOps", f"Push failed: {push_main[:200]}")
+            trace_logger.reason("DevOps Finalize", f"Push failed: {push_main[:200]}")
     else:
-        trace_logger.reason("DevOps", "No remote configured — skipping push")
+        trace_logger.reason("DevOps Finalize", "No remote configured — skipping push")
 
     return {**state, "generated_code": generated_code}
 
@@ -258,7 +257,7 @@ def _create_github_repo(repo_path: str, app_name: str, architecture: dict) -> st
         else:
             # Repo might already exist
             if "already exists" in result.stderr:
-                trace_logger.reason("DevOps", f"GitHub repo '{app_name}' already exists — adding as remote")
+                trace_logger.reason("DevOps Init", f"GitHub repo '{app_name}' already exists — adding as remote")
                 # Get the authenticated user's name
                 user_result = subprocess.run(
                     ["gh", "api", "user", "-q", ".login"],

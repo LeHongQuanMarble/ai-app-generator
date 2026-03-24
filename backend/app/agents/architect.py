@@ -242,6 +242,9 @@ def run_architect(state: ProjectState) -> ProjectState:
             f"{len(pages)} pages, {file_spec_count} file specs, "
             f"{story_count} user stories",
         )
+        # Send architecture + backlog to frontend in real-time
+        trace_logger.send_data("architecture", architecture)
+        trace_logger.send_data("product_backlog", product_backlog)
         return {**state, "architecture": architecture, "product_backlog": product_backlog, "errors": []}
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
         trace_logger.reason("Architect", f"Architecture parsing failed: {exc}")

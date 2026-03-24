@@ -122,6 +122,8 @@ def run_sprint_planner(state: ProjectState) -> ProjectState:
                 f"modules: {sprint.get('module_names')}, pages: {sprint.get('page_names', [])}",
             )
 
+        # Send sprints to frontend in real-time
+        trace_logger.send_data("sprints", sprints)
         return {**state, "sprints": sprints, "current_sprint_index": 0}
 
     except (json.JSONDecodeError, TypeError, ValueError) as exc:

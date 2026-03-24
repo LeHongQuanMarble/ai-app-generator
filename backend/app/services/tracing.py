@@ -82,6 +82,18 @@ class TraceLogger:
             except Exception:
                 pass
 
+    def send_data(self, data_type: str, payload: Any) -> None:
+        """Send structured data (architecture, sprints, etc.) to the WebSocket client."""
+        if self._ws_callback:
+            try:
+                self._ws_callback({
+                    "type": "state_update",
+                    "data_type": data_type,
+                    "payload": payload,
+                })
+            except Exception:
+                pass
+
     def reset(self) -> None:
         self.traces = []
         self._start_time = time.time()

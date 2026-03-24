@@ -89,6 +89,8 @@ def _setup_sprint_files(state: ProjectState) -> ProjectState:
         f"Sprint {current_idx + 1}/{len(sprints)}: '{sprint.get('name', '?')}' — "
         f"modules: {sprint_modules}, pages: {sprint_pages}",
     )
+    # Send current sprint index to frontend in real-time
+    trace_logger.send_data("current_sprint_index", current_idx)
 
     # Priority order for file generation
     priority_order = [
@@ -908,6 +910,7 @@ def _resolve_python_imports(state: ProjectState) -> ProjectState:
 
 def _fix_code(state: ProjectState) -> ProjectState:
     """Fix code — each fix agent only receives errors for its domain."""
+    trace_logger.act("QA Fix", "Sending errors to developers for fixing")
     state = fix_backend_dev(state)
     state = fix_frontend_dev(state)
     return state
@@ -922,7 +925,7 @@ def _post_fix_recheck(state: ProjectState) -> ProjectState:
     - Missing model imports in main.py
     - Broken cross-file references
     """
-    trace_logger.act("Post-Fix Recheck", "Re-running deterministic fixers after code fix")
+    trace_logger.act("QA Fix", "Re-running deterministic fixers after code fix")
 
     # Re-run frontend safeguard (useParams guards, array init, etc.)
     state = run_frontend_safeguard(state)
@@ -944,12 +947,12 @@ def _should_retry(state: ProjectState) -> str:
 
     if iteration_count >= MAX_QA_ITERATIONS:
         trace_logger.reason(
-            "Pipeline",
+            "QA Fix",
             f"Max iterations ({MAX_QA_ITERATIONS}) reached with {len(errors)} remaining error(s) — moving on",
         )
         return "next_sprint"
 
-    trace_logger.plan("Pipeline", f"Fix iteration {iteration_count + 1} for {len(errors)} error(s)")
+    trace_logger.plan("QA Fix", f"Fix iteration {iteration_count + 1} for {len(errors)} error(s)")
     return "fix"
 
 
@@ -963,13 +966,13 @@ def _check_test_results(state: ProjectState) -> str:
 
     if iteration_count >= MAX_QA_ITERATIONS:
         trace_logger.reason(
-            "Pipeline",
+            "Test Fix",
             f"Max iterations ({MAX_QA_ITERATIONS}) reached with {len(test_errors)} test failure(s) — finalizing",
         )
         return "finalize"
 
     trace_logger.plan(
-        "Pipeline",
+        "Test Fix",
         f"Test failures detected — sending {len(test_errors)} error(s) to developers for fixing",
     )
     return "fix"
@@ -997,11 +1000,11 @@ def _next_sprint(state: ProjectState) -> ProjectState:
 
     if next_idx < len(sprints):
         trace_logger.plan(
-            "Pipeline",
+            "Sprint",
             f"Sprint {current_idx + 1} complete — advancing to sprint {next_idx + 1}/{len(sprints)}",
         )
     else:
-        trace_logger.plan("Pipeline", f"All {len(sprints)} sprint(s) complete!")
+        trace_logger.plan("Sprint", f"All {len(sprints)} sprint(s) complete!")
 
     return {**state, "current_sprint_index": next_idx}
 
@@ -1014,7 +1017,7 @@ def _has_more_sprints(state: ProjectState) -> str:
     if current_idx < len(sprints):
         return "continue"
     # All sprints done — run tests on the complete application
-    trace_logger.plan("Pipeline", "All sprints complete — running tests on full application")
+    trace_logger.plan("Sprint", "All sprints complete — running tests on full application")
     return "test"
 
 

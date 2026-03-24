@@ -335,9 +335,11 @@ def _build_api_contract(state: ProjectState) -> ProjectState:
 
     This contract is passed to the frontend dev so it knows EXACTLY what to call.
     """
+    trace_logger.act("API Contract", "Extracting API contract from backend code")
     generated_code = state.get("generated_code", {})
     main_code = generated_code.get("backend/app/main.py", "")
     if not main_code:
+        trace_logger.reason("API Contract", "No main.py found — empty API contract")
         return {**state, "api_contract": []}
 
     # Map module → prefix (same dual-pattern logic)
@@ -409,9 +411,9 @@ def _build_api_contract(state: ProjectState) -> ProjectState:
             })
 
     if endpoints:
-        trace_logger.act(
+        trace_logger.reason(
             "API Contract",
-            f"Extracted {len(endpoints)} endpoint(s) from backend code",
+            f"API contract: {len(endpoints)} endpoint(s) extracted",
         )
 
     return {**state, "api_contract": endpoints}

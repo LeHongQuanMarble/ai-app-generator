@@ -127,11 +127,11 @@ def run_test_agent(state: ProjectState) -> ProjectState:
 
     if existing_tests:
         # Tests already generated — just re-run them
-        trace_logger.plan("Test Agent", f"Re-running {len(existing_tests)} existing test file(s) (skipping generation)")
+        trace_logger.plan("Test Run", f"Re-running {len(existing_tests)} existing test file(s) (skipping generation)")
         test_files = existing_tests
     else:
         # First run — generate tests
-        trace_logger.plan("Test Agent", "Analyzing code for testable business logic")
+        trace_logger.plan("Test Gen", "Analyzing code for testable business logic")
 
         backend_files = {
             fp: code for fp, code in generated_code.items()
@@ -140,17 +140,17 @@ def run_test_agent(state: ProjectState) -> ProjectState:
         }
 
         if not backend_files:
-            trace_logger.reason("Test Agent", "No backend files to test")
+            trace_logger.reason("Test Gen", "No backend files to test")
             return {**state, "test_errors": []}
 
         files_to_test = _identify_testable_files(backend_files)
 
         if not files_to_test:
-            trace_logger.reason("Test Agent", "No business logic found worth testing")
+            trace_logger.reason("Test Gen", "No business logic found worth testing")
             return {**state, "test_errors": []}
 
         trace_logger.act(
-            "Test Agent",
+            "Test Gen",
             f"Will generate tests for {len(files_to_test)} file(s): {files_to_test}",
         )
 
@@ -167,14 +167,14 @@ def run_test_agent(state: ProjectState) -> ProjectState:
                 parts = filepath.replace("backend/app/", "").replace("/", "_").replace(".py", "")
                 test_filepath = f"backend/tests/test_{parts}.py"
                 if test_filepath in test_files:
-                    trace_logger.reason("Test Agent", f"Skipping duplicate {test_filepath}")
+                    trace_logger.reason("Test Gen", f"Skipping duplicate {test_filepath}")
                     continue
                 test_files[test_filepath] = test_code
                 generated_code[test_filepath] = test_code
-                trace_logger.act("Test Agent", f"Generated {test_filepath}")
+                trace_logger.act("Test Gen", f"Generated {test_filepath}")
 
         if not test_files:
-            trace_logger.reason("Test Agent", "No test files generated")
+            trace_logger.reason("Test Gen", "No test files generated")
             return {**state, "generated_code": generated_code, "test_errors": []}
 
     # ── Step 2b: Fix missing imports in generated tests ──
@@ -206,7 +206,7 @@ def run_test_agent(state: ProjectState) -> ProjectState:
             f.write(test_code)
 
     # ── Step 4: Run pytest ──
-    trace_logger.act("Test Agent", f"Running pytest on {len(test_files)} test file(s)")
+    trace_logger.act("Test Run", f"Running pytest on {len(test_files)} test file(s)")
     test_results = _run_pytest(backend_dir, list(test_files.keys()))
 
     # Clean up any leftover test.db (in case LLM-generated tests used file-based DB)
@@ -216,14 +216,14 @@ def run_test_agent(state: ProjectState) -> ProjectState:
 
     if not test_results["failures"]:
         trace_logger.reason(
-            "Test Agent",
+            "Test Run",
             f"All tests passed! ({test_results['passed']} passed)",
         )
         return {**state, "generated_code": generated_code, "test_errors": []}
 
     # ── Step 5: Format failures as errors for fix agents ──
     trace_logger.reason(
-        "Test Agent",
+        "Test Run",
         f"{len(test_results['failures'])} test(s) FAILED, "
         f"{test_results['passed']} passed",
     )
@@ -263,7 +263,7 @@ def _identify_testable_files(backend_files: dict[str, str]) -> list[str]:
             return [f for f in result if f in backend_files]
         return []
     except (json.JSONDecodeError, TypeError):
-        trace_logger.reason("Test Agent", "Could not parse LLM response for testable files")
+        trace_logger.reason("Test Gen", "Could not parse LLM response for testable files")
         return []
 
 
@@ -609,7 +609,7 @@ def _fix_test_imports(test_code: str, generated_code: dict[str, str]) -> str:
         last_import_idx += 1
         lines.insert(last_import_idx, imp)
 
-    trace_logger.reason("Test Agent", f"Auto-added imports to test: {new_imports}")
+    trace_logger.reason("Test Gen", f"Auto-added imports to test: {new_imports}")
     return "\n".join(lines)
 
 

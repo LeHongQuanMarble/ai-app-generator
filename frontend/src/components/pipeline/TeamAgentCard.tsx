@@ -118,29 +118,24 @@ function SubStepItem({ step }: { step: SubStep }) {
   );
 }
 
-export function TeamAgentCard({ agent }: { agent: TeamAgent }) {
+export function TeamAgentCard({ agent, compact }: { agent: TeamAgent; compact?: boolean }) {
   const Icon = iconMap[agent.icon] || Building2;
   const config = statusConfig[agent.status];
 
   return (
-    <div className={`rounded-xl border ${config.border} ${config.bg} p-4 transition-all duration-300`}>
+    <div className={`rounded-xl border ${config.border} ${config.bg} ${compact ? "p-3" : "p-4"} transition-all duration-300 h-full`}>
       {/* Header */}
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-3">
-          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${config.iconBg} transition-colors`}>
-            <Icon size={20} />
+      <div className={`flex items-start justify-between ${compact ? "mb-2" : "mb-3"}`}>
+        <div className="flex items-center gap-2.5">
+          <div className={`${compact ? "w-8 h-8" : "w-10 h-10"} rounded-lg flex items-center justify-center ${config.iconBg} transition-colors`}>
+            <Icon size={compact ? 16 : 20} />
           </div>
           <div>
-            <h3 className={`text-sm font-semibold ${config.text} transition-colors`}>
+            <h3 className={`${compact ? "text-xs" : "text-sm"} font-semibold ${config.text} transition-colors`}>
               {agent.name}
             </h3>
           </div>
         </div>
-      </div>
-
-      {/* Status */}
-      <div className="flex items-center justify-between mb-3">
-        <StatusIndicator status={agent.status} />
         {agent.elapsedSeconds > 0 && agent.status !== "waiting" && (
           <span className="text-[10px] text-gray-400 font-mono">
             {agent.elapsedSeconds.toFixed(0)}s
@@ -148,10 +143,15 @@ export function TeamAgentCard({ agent }: { agent: TeamAgent }) {
         )}
       </div>
 
+      {/* Status */}
+      <div className={`flex items-center ${compact ? "mb-2" : "mb-3"}`}>
+        <StatusIndicator status={agent.status} />
+      </div>
+
       {/* Current action message */}
       {agent.currentAction && agent.status === "active" && (
-        <div className="mb-3 px-2.5 py-1.5 bg-blue-50 border border-blue-100 rounded-lg">
-          <p className="text-[11px] text-blue-700 leading-relaxed line-clamp-2">
+        <div className={`${compact ? "mb-2" : "mb-3"} px-2 py-1 bg-blue-50 border border-blue-100 rounded-lg`}>
+          <p className={`${compact ? "text-[10px]" : "text-[11px]"} text-blue-700 leading-relaxed line-clamp-2`}>
             {agent.currentAction}
           </p>
         </div>

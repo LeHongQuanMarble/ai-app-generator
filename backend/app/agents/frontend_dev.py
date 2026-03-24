@@ -25,6 +25,9 @@ CRITICAL RULES:
 - Write clean TypeScript with proper types and interfaces
 - Use functional components with hooks (useState, useEffect)
 - Use Tailwind CSS classes for all styling (no separate CSS files)
+- NEVER duplicate imports from the same module — merge them into ONE import statement
+  WRONG: import { Foo } from './api'; import { Bar } from './api';
+  RIGHT: import { Foo, Bar } from './api';
 
 API SERVICE RULES (api.ts):
 - Create an axios instance: const api = axios.create({ baseURL: "http://localhost:8000/api" })

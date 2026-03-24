@@ -34,7 +34,7 @@ const TEAM_DEFINITION: Omit<TeamAgent, "status" | "currentAction" | "elapsedSeco
   {
     id: "architect",
     name: "Architect",
-    role: "Analyses specs, designs architecture & plans sprints",
+    role: "",
     icon: "building",
     subSteps: [
       { id: "architect", label: "Design Architecture", status: "waiting" },
@@ -42,19 +42,9 @@ const TEAM_DEFINITION: Omit<TeamAgent, "status" | "currentAction" | "elapsedSeco
     ],
   },
   {
-    id: "setup",
-    name: "Project Setup",
-    role: "Scaffolds project structure & prepares sprint files",
-    icon: "folder",
-    subSteps: [
-      { id: "initial_setup", label: "Init Project", status: "waiting" },
-      { id: "setup_sprint_files", label: "Prepare Sprint Files", status: "waiting" },
-    ],
-  },
-  {
     id: "backend",
     name: "Backend Dev",
-    role: "Generates Python/FastAPI code, resolves imports & builds API contract",
+    role: "",
     icon: "server",
     subSteps: [
       { id: "backend_dev", label: "Generate Code", status: "waiting" },
@@ -64,7 +54,7 @@ const TEAM_DEFINITION: Omit<TeamAgent, "status" | "currentAction" | "elapsedSeco
   {
     id: "frontend",
     name: "Frontend Dev",
-    role: "Generates React/TypeScript code, applies safeguards & resolves imports",
+    role: "",
     icon: "monitor",
     subSteps: [
       { id: "frontend_dev", label: "Generate Code", status: "waiting" },
@@ -75,7 +65,7 @@ const TEAM_DEFINITION: Omit<TeamAgent, "status" | "currentAction" | "elapsedSeco
   {
     id: "qa",
     name: "QA Engineer",
-    role: "Checks API coherence, cross-file consistency & compilation",
+    role: "",
     icon: "shield-check",
     subSteps: [
       { id: "api_coherence", label: "Check API Paths", status: "waiting" },
@@ -87,16 +77,17 @@ const TEAM_DEFINITION: Omit<TeamAgent, "status" | "currentAction" | "elapsedSeco
   {
     id: "tester",
     name: "Test Engineer",
-    role: "Generates & runs pytest unit tests",
+    role: "",
     icon: "test-tubes",
     subSteps: [
-      { id: "test_agent", label: "Run Tests", status: "waiting" },
+      { id: "test_gen", label: "Generate Tests", status: "waiting" },
+      { id: "test_run", label: "Run Tests", status: "waiting" },
     ],
   },
   {
     id: "devops",
     name: "DevOps",
-    role: "Git init, commits per sprint, CI/CD & Docker setup",
+    role: "",
     icon: "git-branch",
     subSteps: [
       { id: "devops_init", label: "Init Repository", status: "waiting" },
@@ -107,7 +98,7 @@ const TEAM_DEFINITION: Omit<TeamAgent, "status" | "currentAction" | "elapsedSeco
   {
     id: "docwriter",
     name: "Doc Writer",
-    role: "Generates README, C4 architecture docs & deployment guide",
+    role: "",
     icon: "file-text",
     subSteps: [
       { id: "finalize", label: "Finalize Project", status: "waiting" },
@@ -121,10 +112,6 @@ const AGENT_TO_SUBSTEP: Record<string, string> = {
   // Architect
   "Architect": "architect",
   "Sprint Planner": "sprint_planner",
-  // Project Setup
-  "Initial Setup": "initial_setup",
-  "Setup": "setup_sprint_files",
-  "Sprint": "setup_sprint_files",
   // Backend Dev
   "Backend Dev": "backend_dev",
   "API Contract": "build_api_contract",
@@ -138,9 +125,9 @@ const AGENT_TO_SUBSTEP: Record<string, string> = {
   "Consistency Checker": "consistency_checker",
   "Reviewer": "reviewer",
   "QA Fix": "fix_code",
-  // Test Engineer
-  "Test Agent": "test_agent",
-  "Test Fix": "fix_code",
+  // Test Engineer (generate + run as separate substeps)
+  "Test Gen": "test_gen",
+  "Test Run": "test_run",
   // DevOps (3 distinct phases)
   "DevOps Init": "devops_init",
   "DevOps Commit": "devops_commit",

@@ -136,6 +136,9 @@ def run_frontend_dev(state: ProjectState) -> ProjectState:
                 schema_total += len(snippet)
     backend_schemas = "\n\n".join(backend_schemas_parts)
 
+    # Build a summary of ALL pages and their routes for navigation awareness
+    all_pages_summary = _build_pages_route_map(pages)
+
     for filepath, description in frontend_files:
         is_update = filepath in generated_code
         action = "Updating" if is_update else "Generating"
@@ -163,6 +166,7 @@ def run_frontend_dev(state: ProjectState) -> ProjectState:
                 f"{page_spec_section}"
                 f"Entities (data models):\n{json.dumps(entities, indent=2)}\n\n"
                 f"{route_summary}\n\n"
+                f"{all_pages_summary}\n\n"
                 f"Backend Pydantic schemas (for TypeScript type matching):\n"
                 f"{backend_schemas or '(not yet generated)'}\n\n"
                 f"{existing_code_section}\n"
@@ -233,6 +237,33 @@ def fix_frontend_dev(state: ProjectState) -> ProjectState:
         trace_logger.reason("Frontend Dev", f"Fixed {filepath}")
 
     return {**state, "generated_code": generated_code}
+
+
+def _build_pages_route_map(pages: list[dict]) -> str:
+    """Build a summary of all pages and their routes so the LLM knows what exists.
+
+    This lets each page component know about ALL other pages, enabling it to add
+    proper navigation links (<Link>, navigate()) to related pages.
+    """
+    if not pages:
+        return ""
+
+    lines = [
+        "ALL PAGES & ROUTES IN THIS APPLICATION:",
+        "Every route below MUST be reachable from at least one other page.",
+        "On list pages: add View/Edit/Delete action buttons per item.",
+        "On form pages: after submit, navigate back to the list or detail page.",
+        "On detail pages: add an Edit button linking to the edit page.",
+        "Use <Link to=\"...\"> from react-router-dom for navigation.",
+        "",
+    ]
+    for page in pages:
+        name = page.get("name", "Unknown")
+        route = page.get("route", "/")
+        desc = page.get("description", "")
+        lines.append(f"  - {name} → {route}" + (f"  ({desc})" if desc else ""))
+
+    return "\n".join(lines)
 
 
 def _get_page_spec(filepath: str, pages: list[dict], entities: list[dict]) -> str:

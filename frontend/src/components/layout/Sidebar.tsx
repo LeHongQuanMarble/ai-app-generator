@@ -31,7 +31,7 @@ export function Sidebar() {
           <GitBranch size={16} className="text-white" />
         </div>
         <span className="text-white text-sm font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
-          AgentForge
+          App Generator
         </span>
       </div>
 
